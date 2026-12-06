@@ -636,6 +636,22 @@ function VectraApp() {
     [edges, setNodes],
   );
 
+  // Keyboard shortcuts for live demo
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const tag = (e.target as HTMLElement | null)?.tagName?.toLowerCase();
+      if (tag === "input" || tag === "textarea" || (e.target as HTMLElement | null)?.isContentEditable) return;
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      const k = e.key.toLowerCase();
+      if (k === "d") { e.preventDefault(); handleSimulateFlaw(); }
+      if (k === "f") { e.preventDefault(); handleSimulateFix(); }
+      if (k === "m") { e.preventDefault(); toggleListening(); }
+      if (k === "r") { e.preventDefault(); setReportOpen(true); }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [handleSimulateFlaw, handleSimulateFix, toggleListening]);
+
   const currentGraphSpecs = useMemo(
     () => specsFromFlow(nodes as unknown as Node[], edges as unknown as Edge[]),
     [nodes, edges],
@@ -651,6 +667,35 @@ function VectraApp() {
       return { item, met, partial, atRisk: !met && flawedCount > 0 && idx < 3 };
     });
   }, [challenge.rubric, currentGraphSpecs.nodes, masteryScore]);
+
+  const prevScoreRef = useRef(masteryScore);
+  const [scoreDelta, setScoreDelta] = useState<number | null>(null);
+
+  useEffect(() => {
+    const prev = prevScoreRef.current;
+    if (masteryScore !== prev) {
+      const delta = masteryScore - prev;
+      setScoreDelta(delta);
+      prevScoreRef.current = masteryScore;
+      const t = setTimeout(() => setScoreDelta(null), 1800);
+      return () => clearTimeout(t);
+    }
+  }, [masteryScore]);
+
+  const threatLevel = useMemo(() => {
+    const flawed = currentGraphSpecs.nodes.filter((n) => n.status === "flawed").length;
+    const missing = currentGraphSpecs.nodes.filter((n) => n.status === "missing").length;
+    if (flawed >= 2) return { label: "CRITICAL", color: "text-red-300 bg-red-500/10 border-red-400/30", dot: "bg-red-400" };
+    if (flawed === 1) return { label: "ELEVATED", color: "text-amber-300 bg-amber-500/10 border-amber-400/30", dot: "bg-amber-400" };
+    if (hasStarted && missing === 0) return { label: "CLEAR", color: "text-emerald-300 bg-emerald-500/10 border-emerald-400/30", dot: "bg-emerald-400" };
+    return { label: "SCANNING", color: "text-cyan-300 bg-cyan-500/10 border-cyan-400/30", dot: "bg-cyan-400" };
+  }, [currentGraphSpecs.nodes, hasStarted]);
+
+  const sessionStats = useMemo(() => {
+    const flaws = transcript.filter((t) => t.detectedFlaw?.hasFlaw).length;
+    const verified = transcript.filter((t) => t.role === "vectra" && t.emotionTag === "impressed").length;
+    return { flaws, verified, turns: transcript.filter((t) => t.role === "student").length };
+  }, [transcript]);
 
   const isEmpty = !hasStarted && nodes.length === 0;
 
@@ -720,7 +765,30 @@ function VectraApp() {
                 </div>
                 <div>
                   <p className="font-mono text-[9px] tracking-[0.16em] text-slate-400">MASTERY</p>
-                  <p className="text-sm font-medium text-slate-200">{masteryScore}% <span className="text-slate-500">/ 100</span></p>
+                  <div className="flex items-center gap-2">
+                    <p className="text-sm font-medium text-slate-200">{masteryScore}% <span className="text-slate-500">/ 100</span></p>
+                    {scoreDelta !== null && scoreDelta !== 0 && (
+                      <span className={`font-mono text-[10px] ${scoreDelta > 0 ? "text-emerald-300" : "text-red-300"}`}>
+                        {scoreDelta > 0 ? `+${scoreDelta}` : scoreDelta}
+                      </span>
+                    )}
+                  </div>
+                </div>
+              </div>
+
+              <div className="hidden sm:flex items-center gap-3 rounded-xl border border-[#1B2436] bg-[#0C121D] px-3 py-2">
+                <div>
+                  <p className="font-mono text-[9px] tracking-[0.16em] text-slate-400">THREAT LEVEL</p>
+                  <div className={`mt-1 inline-flex items-center gap-1.5 rounded border px-2 py-0.5 font-mono text-[10px] tracking-[0.12em] ${threatLevel.color}`}>
+                    <span className={`h-1.5 w-1.5 rounded-full ${threatLevel.dot} ${threatLevel.label !== "CLEAR" ? "animate-pulse" : ""}`} />
+                    {threatLevel.label}
+                  </div>
+                </div>
+                <div className="h-8 w-px bg-white/10" />
+                <div className="font-mono text-[9px] tracking-[0.08em] text-slate-400 space-y-0.5">
+                  <div><span className="text-slate-500">FLAWS</span> <span className="text-red-300">{sessionStats.flaws}</span></div>
+                  <div><span className="text-slate-500">FIXES</span> <span className="text-emerald-300">{sessionStats.verified}</span></div>
+                  <div><span className="text-slate-500">TURNS</span> <span className="text-cyan-300">{sessionStats.turns}</span></div>
                 </div>
               </div>
 
@@ -898,6 +966,9 @@ function VectraApp() {
                   <Wrench className="h-3.5 w-3.5" /> Simulate Verbal Patch
                 </button>
               </div>
+              <p className="mt-2 font-mono text-[9px] tracking-[0.08em] text-slate-500">
+                Shortcuts: <span className="text-slate-400">D</span> flaw · <span className="text-slate-400">F</span> fix · <span className="text-slate-400">M</span> mic · <span className="text-slate-400">R</span> report
+              </p>
             </div>
           </div>
 
