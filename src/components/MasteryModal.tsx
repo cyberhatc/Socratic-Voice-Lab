@@ -102,6 +102,14 @@ export default function MasteryModal({
     URL.revokeObjectURL(url);
   };
 
+  const handleCopyJson = async () => {
+    try {
+      await navigator.clipboard.writeText(JSON.stringify({ challengeTitle, personaLabel, score, nodes, edges, transcript }, null, 2));
+    } catch {
+      // ignore
+    }
+  };
+
   return (
     <AnimatePresence>
       {open && (
@@ -237,6 +245,13 @@ export default function MasteryModal({
                   className="inline-flex items-center gap-2 rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm text-slate-200 hover:border-cyan-400/40"
                 >
                   <Copy className="h-4 w-4" /> Copy report
+                </button>
+                <button
+                  type="button"
+                  onClick={handleCopyJson}
+                  className="inline-flex items-center gap-2 rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm text-slate-200 hover:border-cyan-400/40"
+                >
+                  <Copy className="h-4 w-4" /> Copy JSON
                 </button>
                 <button
                   type="button"

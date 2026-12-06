@@ -177,6 +177,18 @@ function VectraApp() {
   const [micSupported, setMicSupported] = useState(true);
   const [speechSupported, setSpeechSupported] = useState(true);
   const [hasStarted, setHasStarted] = useState(false);
+  const [sessionSeconds, setSessionSeconds] = useState(0);
+
+  useEffect(() => {
+    const t = setInterval(() => setSessionSeconds((s) => s + 1), 1000);
+    return () => clearInterval(t);
+  }, []);
+
+  const sessionClock = useMemo(() => {
+    const m = Math.floor(sessionSeconds / 60).toString().padStart(2, "0");
+    const sec = (sessionSeconds % 60).toString().padStart(2, "0");
+    return `${m}:${sec}`;
+  }, [sessionSeconds]);
 
   const recognitionRef = useRef<SpeechRecognitionType | null>(null);
   const silenceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -735,6 +747,10 @@ function VectraApp() {
                     <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
                     MODE: SPEAK-TO-COMPILE
                   </span>
+                  <span className="inline-flex items-center gap-1.5 text-slate-300">
+                    <span className="h-1.5 w-1.5 rounded-full bg-violet-400" />
+                    SESSION: {sessionClock}
+                  </span>
                 </div>
               </div>
             </div>
@@ -1007,6 +1023,20 @@ function VectraApp() {
               ))}
             </div>
           </div>
+
+          {masteryScore >= 85 && currentGraphSpecs.nodes.length > 0 && currentGraphSpecs.nodes.every((n) => n.status === "valid") && (
+            <div className="rounded-xl border border-emerald-400/30 bg-emerald-500/10 px-4 py-3 shadow-[0_0_30px_rgba(16,185,129,0.08)]">
+              <div className="flex items-center justify-between gap-3">
+                <div>
+                  <p className="font-mono text-[10px] tracking-[0.18em] text-emerald-300">MASTERY UNLOCKED</p>
+                  <p className="mt-1 text-sm text-emerald-100/90">Architecture verified. No flawed nodes detected — your mental model is secure.</p>
+                </div>
+                <div className="rounded-full border border-emerald-400/30 bg-emerald-400/10 px-3 py-1 font-mono text-[10px] text-emerald-200">
+                  {masteryScore}%
+                </div>
+              </div>
+            </div>
+          )}
 
           {/* Transcript & Gap Audit Feed */}
           <div className="flex min-h-[260px] flex-1 flex-col rounded-xl border border-[#1B2436] bg-[#0E131F]">
